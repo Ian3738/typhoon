@@ -1,0 +1,1825 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>颱風路徑與強度分析系統 - 心築師塾工作室</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --primary: #1e3a5f;
+            --primary-light: #2c5282;
+            --secondary: #4a90e2;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --dark: #1f2937;
+            --gray: #6b7280;
+            --light: #f3f4f6;
+            --white: #ffffff;
+            --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        
+        body {
+            font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            padding: 1rem 0;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="rgba(255,255,255,0.1)" d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,122.7C672,117,768,139,864,144C960,149,1056,139,1152,122.7C1248,107,1344,85,1392,74.7L1440,64L1440,0L1392,0C1344,0,1248,0,1152,0C1056,0,960,0,864,0C768,0,672,0,576,0C480,0,384,0,288,0C192,0,96,0,48,0L0,0Z"></path></svg>') no-repeat;
+            background-size: cover;
+            opacity: 0.3;
+        }
+        
+        .header-content {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 0 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .logo-icon {
+            width: 50px;
+            height: 50px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+        
+        .logo-text h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 0.2rem;
+        }
+        
+        .logo-text .subtitle {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        
+        .time-section {
+            text-align: right;
+        }
+        
+        .current-date {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        
+        .current-time {
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+        
+        /* Navigation */
+        .nav-bar {
+            background: white;
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .nav-content {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 0 1rem;
+            display: flex;
+            gap: 0;
+        }
+        
+        .nav-tab {
+            padding: 1rem 1.5rem;
+            background: none;
+            border: none;
+            color: var(--gray);
+            cursor: pointer;
+            position: relative;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .nav-tab:hover {
+            color: var(--primary);
+            background: var(--light);
+        }
+        
+        .nav-tab.active {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .nav-tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--secondary);
+        }
+        
+        /* Main Content */
+        .page-content {
+            display: none;
+        }
+        
+        .page-content.active {
+            display: block;
+        }
+        
+        /* Main Layout */
+        .main-container {
+            max-width: 1600px;
+            margin: 1.5rem auto;
+            padding: 0 1rem;
+            display: grid;
+            grid-template-columns: 320px 1fr 320px;
+            gap: 1.5rem;
+            min-height: calc(100vh - 200px);
+        }
+        
+        /* Panels */
+        .panel {
+            background: white;
+            border-radius: 12px;
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .panel-header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            padding: 1rem 1.25rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        
+        .panel-header i {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .panel-body {
+            padding: 1.25rem;
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        /* Control Panel */
+        .control-section {
+            margin-bottom: 1.5rem;
+        }
+        
+        .control-section-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--gray);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--light);
+        }
+        
+        .control-group {
+            margin-bottom: 1.25rem;
+        }
+        
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+        
+        .control-label span {
+            font-size: 0.9rem;
+            color: var(--dark);
+        }
+        
+        .control-value {
+            font-weight: 600;
+            color: var(--secondary);
+            background: var(--light);
+            padding: 0.2rem 0.6rem;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        
+        .slider {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: var(--light);
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--secondary);
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            transition: all 0.3s ease;
+        }
+        
+        .slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            background: var(--primary);
+        }
+        
+        /* Buttons */
+        .btn-group {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        
+        .btn-group-3 {
+            grid-template-columns: repeat(3, 1fr);
+        }
+        
+        .btn {
+            padding: 0.6rem 1rem;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--secondary) 0%, var(--primary-light) 100%);
+            color: white;
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, var(--success) 0%, #059669 100%);
+            color: white;
+        }
+        
+        .btn-warning {
+            background: linear-gradient(135deg, var(--warning) 0%, #d97706 100%);
+            color: white;
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger) 0%, #dc2626 100%);
+            color: white;
+        }
+        
+        .btn-outline {
+            background: white;
+            border: 2px solid var(--light);
+            color: var(--dark);
+        }
+        
+        .btn-outline.active {
+            background: var(--secondary);
+            color: white;
+            border-color: var(--secondary);
+        }
+        
+        /* Map */
+        #map {
+            height: 100%;
+            min-height: 600px;
+            border-radius: 12px;
+        }
+        
+        .map-controls {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        
+        .map-control-btn {
+            background: white;
+            border: none;
+            padding: 0.75rem;
+            border-radius: 8px;
+            box-shadow: var(--shadow-lg);
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+        }
+        
+        /* Data Cards */
+        .data-grid {
+            display: grid;
+            gap: 1rem;
+        }
+        
+        .data-card {
+            background: linear-gradient(135deg, var(--light) 0%, white 100%);
+            padding: 1rem;
+            border-radius: 8px;
+            border-left: 4px solid var(--secondary);
+            transition: all 0.3s ease;
+        }
+        
+        .data-label {
+            font-size: 0.8rem;
+            color: var(--gray);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 0.5rem;
+        }
+        
+        .data-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--primary);
+            line-height: 1;
+        }
+        
+        .data-unit {
+            font-size: 0.9rem;
+            color: var(--gray);
+            font-weight: 400;
+            margin-left: 0.25rem;
+        }
+        
+        /* KB Studio */
+        .kb-container {
+            max-width: 1400px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        
+        .kb-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+        
+        .kb-section {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-lg);
+        }
+        
+        .kb-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .kb-tab-btn {
+            padding: 0.5rem 1rem;
+            background: var(--light);
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .kb-tab-btn.active {
+            background: var(--secondary);
+            color: white;
+        }
+        
+        .question-template {
+            background: var(--light);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 0.75rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .question-template:hover {
+            transform: translateX(5px);
+            box-shadow: var(--shadow);
+        }
+        
+        .question-starter {
+            color: var(--primary);
+            font-weight: 600;
+            margin-bottom: 0.3rem;
+        }
+        
+        .question-example {
+            font-size: 0.9rem;
+            color: var(--gray);
+        }
+        
+        .kb-input-area {
+            margin-top: 1.5rem;
+        }
+        
+        .kb-textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 1rem;
+            border: 2px solid var(--light);
+            border-radius: 8px;
+            font-family: inherit;
+            resize: vertical;
+        }
+        
+        .kb-textarea:focus {
+            outline: none;
+            border-color: var(--secondary);
+        }
+        
+        .kb-posts {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .kb-post {
+            background: white;
+            border: 1px solid var(--light);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .kb-post-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+        
+        .kb-post-author {
+            font-weight: 600;
+            color: var(--primary);
+        }
+        
+        .kb-post-time {
+            font-size: 0.85rem;
+            color: var(--gray);
+        }
+        
+        .kb-post-content {
+            color: var(--dark);
+            line-height: 1.6;
+        }
+        
+        .kb-post-actions {
+            margin-top: 0.75rem;
+            display: flex;
+            gap: 1rem;
+        }
+        
+        .kb-action-btn {
+            background: none;
+            border: none;
+            color: var(--gray);
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+        
+        .kb-action-btn:hover {
+            color: var(--secondary);
+        }
+        
+        /* Data Visualization */
+        .viz-container {
+            max-width: 1400px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        
+        .viz-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 2rem;
+        }
+        
+        .viz-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-lg);
+        }
+        
+        .viz-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 1rem;
+        }
+        
+        .chart-container {
+            height: 300px;
+            position: relative;
+        }
+        
+        /* Teacher Resources */
+        .resource-container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        
+        .resource-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+        
+        .resource-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-lg);
+            transition: all 0.3s;
+            cursor: pointer;
+            text-align: center;
+        }
+        
+        .resource-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        
+        .resource-icon {
+            font-size: 3rem;
+            color: var(--secondary);
+            margin-bottom: 1rem;
+        }
+        
+        .resource-title {
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+        
+        .resource-desc {
+            font-size: 0.9rem;
+            color: var(--gray);
+        }
+        
+        /* Research Mode */
+        .research-container {
+            max-width: 1400px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        
+        .research-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: var(--shadow);
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--primary);
+        }
+        
+        .stat-label {
+            color: var(--gray);
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+        
+        .data-table {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: var(--shadow-lg);
+        }
+        
+        .table-header {
+            background: var(--light);
+            padding: 1rem 1.5rem;
+            font-weight: 600;
+            color: var(--primary);
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th, td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--light);
+        }
+        
+        th {
+            background: var(--light);
+            font-weight: 600;
+            color: var(--dark);
+        }
+        
+        /* Typhoon Marker */
+        .typhoon-marker {
+            width: 40px;
+            height: 40px;
+            position: relative;
+        }
+        
+        .typhoon-eye {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 12px;
+            height: 12px;
+            margin: -6px 0 0 -6px;
+            background: #ff0000;
+            border-radius: 50%;
+            box-shadow: 0 0 20px rgba(255,0,0,0.8);
+        }
+        
+        .typhoon-wind {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: 3px solid rgba(255,255,255,0.8);
+            border-radius: 50%;
+            animation: rotate 2s linear infinite;
+        }
+        
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        
+        .typhoon-band {
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            right: -10px;
+            bottom: -10px;
+            border: 2px solid rgba(255,100,100,0.4);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.3); opacity: 0.3; }
+        }
+        
+        /* Status Pills */
+        .status-pills {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+        
+        .status-pill {
+            padding: 0.4rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        
+        .status-active {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+        }
+        
+        .status-warning {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+        }
+        
+        .status-danger {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+        }
+        
+        /* Legend */
+        .legend {
+            background: white;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+        }
+        
+        .legend-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--gray);
+            margin-bottom: 0.75rem;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+        }
+        
+        .legend-color {
+            width: 24px;
+            height: 4px;
+            border-radius: 2px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 1400px) {
+            .main-container {
+                grid-template-columns: 280px 1fr 280px;
+            }
+        }
+        
+        @media (max-width: 1200px) {
+            .main-container {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            
+            .kb-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .viz-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <div class="logo-section">
+                <div class="logo-icon">
+                    <i class="fas fa-hurricane"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>颱風路徑與強度分析系統</h1>
+                    <div class="subtitle">心築師塾工作室｜開發者 Ian</div>
+                </div>
+            </div>
+            <div class="time-section">
+                <div class="current-date" id="currentDate">2024年1月15日 星期一</div>
+                <div class="current-time" id="currentTime">14:30:00</div>
+            </div>
+        </div>
+    </header>
+    
+    <nav class="nav-bar">
+        <div class="nav-content">
+            <button class="nav-tab active" onclick="showPage('simulation', this)">
+                <i class="fas fa-hurricane"></i>
+                <span>模擬實驗室</span>
+            </button>
+            <button class="nav-tab" onclick="showPage('dataviz', this)">
+                <i class="fas fa-chart-line"></i>
+                <span>資料視覺化</span>
+            </button>
+            <button class="nav-tab" onclick="showPage('kbstudio', this)">
+                <i class="fas fa-lightbulb"></i>
+                <span>KB Studio</span>
+            </button>
+            <button class="nav-tab" onclick="showPage('teacher', this)">
+                <i class="fas fa-book"></i>
+                <span>教材資源</span>
+            </button>
+            <button class="nav-tab" onclick="showPage('research', this)">
+                <i class="fas fa-database"></i>
+                <span>研究模式</span>
+            </button>
+        </div>
+    </nav>
+    
+    <!-- Simulation Page -->
+    <div id="simulation-page" class="page-content active">
+        <div class="main-container">
+            <!-- Control Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <i class="fas fa-sliders-h"></i>
+                    <span>參數控制面板</span>
+                </div>
+                <div class="panel-body">
+                    <div class="control-section">
+                        <div class="control-section-title">環境參數</div>
+                        
+                        <div class="control-group">
+                            <div class="control-label">
+                                <span>海表溫度 (SST)</span>
+                                <span class="control-value" id="sstValue">27.5°C</span>
+                            </div>
+                            <input type="range" class="slider" id="sstSlider" min="24" max="32" value="27.5" step="0.5">
+                        </div>
+                        
+                        <div class="control-group">
+                            <div class="control-label">
+                                <span>垂直風切 (VWS)</span>
+                                <span class="control-value" id="vwsValue">10 m/s</span>
+                            </div>
+                            <input type="range" class="slider" id="vwsSlider" min="0" max="30" value="10" step="1">
+                        </div>
+                        
+                        <div class="control-group">
+                            <div class="control-label">
+                                <span>相對濕度 (RH)</span>
+                                <span class="control-value" id="rhValue">75%</span>
+                            </div>
+                            <input type="range" class="slider" id="rhSlider" min="40" max="100" value="75" step="5">
+                        </div>
+                    </div>
+                    
+                    <div class="control-section">
+                        <div class="control-section-title">導引氣流</div>
+                        
+                        <div class="control-group">
+                            <div class="control-label">
+                                <span>移動速度</span>
+                                <span class="control-value" id="speedValue">15 km/h</span>
+                            </div>
+                            <input type="range" class="slider" id="speedSlider" min="5" max="30" value="15" step="1">
+                        </div>
+                        
+                        <div class="control-group">
+                            <div class="control-label">
+                                <span>移動方向</span>
+                                <span class="control-value" id="dirValue">270°</span>
+                            </div>
+                            <input type="range" class="slider" id="dirSlider" min="0" max="360" value="270" step="15">
+                        </div>
+                    </div>
+                    
+                    <div class="control-section">
+                        <div class="control-section-title">模擬控制</div>
+                        
+                        <div class="btn-group">
+                            <button class="btn btn-success" onclick="startSim()">
+                                <i class="fas fa-play"></i>
+                                <span>開始</span>
+                            </button>
+                            <button class="btn btn-warning" onclick="pauseSim()">
+                                <i class="fas fa-pause"></i>
+                                <span>暫停</span>
+                            </button>
+                            <button class="btn btn-danger" onclick="stopSim()">
+                                <i class="fas fa-stop"></i>
+                                <span>停止</span>
+                            </button>
+                            <button class="btn btn-primary" onclick="resetSim()">
+                                <i class="fas fa-redo"></i>
+                                <span>重置</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="control-section">
+                        <div class="control-section-title">氣候情境</div>
+                        
+                        <div class="btn-group btn-group-3">
+                            <button class="btn btn-outline active" onclick="setClimate('now')">現在</button>
+                            <button class="btn btn-outline" onclick="setClimate('2050')">2050</button>
+                            <button class="btn btn-outline" onclick="setClimate('2100')">2100</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Map Panel -->
+            <div class="panel" style="position: relative;">
+                <div id="map"></div>
+            </div>
+            
+            <!-- Data Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <i class="fas fa-chart-bar"></i>
+                    <span>即時監測數據</span>
+                </div>
+                <div class="panel-body">
+                    <div class="data-grid">
+                        <div class="data-card">
+                            <div class="data-label">中心氣壓</div>
+                            <div class="data-value">
+                                <span id="pressure">980</span>
+                                <span class="data-unit">hPa</span>
+                            </div>
+                        </div>
+                        
+                        <div class="data-card">
+                            <div class="data-label">最大風速</div>
+                            <div class="data-value">
+                                <span id="windSpeed">35</span>
+                                <span class="data-unit">m/s</span>
+                            </div>
+                        </div>
+                        
+                        <div class="data-card">
+                            <div class="data-label">暴風半徑</div>
+                            <div class="data-value">
+                                <span id="radius">280</span>
+                                <span class="data-unit">km</span>
+                            </div>
+                        </div>
+                        
+                        <div class="data-card">
+                            <div class="data-label">中心位置</div>
+                            <div class="data-value" style="font-size: 1.2rem;">
+                                <span id="position">15.0°N, 130.0°E</span>
+                            </div>
+                        </div>
+                        
+                        <div class="data-card">
+                            <div class="data-label">預報時效</div>
+                            <div class="data-value" style="font-size: 1.2rem;">
+                                <span id="forecast">T+0H</span>
+                            </div>
+                        </div>
+                        
+                        <div class="data-card">
+                            <div class="data-label">登陸位置</div>
+                            <div class="data-value" style="font-size: 1rem;">
+                                <span id="landfall">海上</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="legend">
+                        <div class="legend-title">颱風強度分級</div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #10b981;"></div>
+                            <span>熱帶低壓 (&lt;17 m/s)</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #f59e0b;"></div>
+                            <span>輕度颱風 (17-32 m/s)</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #ef4444;"></div>
+                            <span>中度颱風 (33-50 m/s)</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #7c3aed;"></div>
+                            <span>強烈颱風 (&gt;51 m/s)</span>
+                        </div>
+                    </div>
+                    
+                    <div class="status-pills">
+                        <div class="status-pill status-active">
+                            <i class="fas fa-circle"></i>
+                            <span id="status">系統待命</span>
+                        </div>
+                        <div class="status-pill status-warning">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <span id="category">輕度颱風</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Data Visualization Page -->
+    <div id="dataviz-page" class="page-content">
+        <div class="viz-container">
+            <h2 style="color: var(--primary); margin-bottom: 2rem;">資料視覺化分析</h2>
+            <div class="viz-grid">
+                <div class="viz-card">
+                    <div class="viz-title">歷史路徑統計</div>
+                    <div class="chart-container">
+                        <canvas id="pathChart"></canvas>
+                    </div>
+                </div>
+                <div class="viz-card">
+                    <div class="viz-title">強度變化趨勢</div>
+                    <div class="chart-container">
+                        <canvas id="intensityChart"></canvas>
+                    </div>
+                </div>
+                <div class="viz-card">
+                    <div class="viz-title">降雨分布圖</div>
+                    <div class="chart-container">
+                        <canvas id="rainfallChart"></canvas>
+                    </div>
+                </div>
+                <div class="viz-card">
+                    <div class="viz-title">季節分布</div>
+                    <div class="chart-container">
+                        <canvas id="seasonChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- KB Studio Page -->
+    <div id="kbstudio-page" class="page-content">
+        <div class="kb-container">
+            <h2 style="color: var(--primary); margin-bottom: 1rem;">知識建構工作室 (KB Studio)</h2>
+            <p style="color: var(--gray); margin-bottom: 2rem;">運用知識建構原則，透過提問、對話與改進來深化學習</p>
+            
+            <div class="kb-grid">
+                <div class="kb-section">
+                    <h3 style="margin-bottom: 1rem;">提問引導</h3>
+                    <div class="kb-tabs">
+                        <button class="kb-tab-btn active" onclick="loadKBTemplates('fact', this)">事實觀察</button>
+                        <button class="kb-tab-btn" onclick="loadKBTemplates('explain', this)">原理解釋</button>
+                        <button class="kb-tab-btn" onclick="loadKBTemplates('extend', this)">預測延伸</button>
+                    </div>
+                    <div id="kb-templates">
+                        <div class="question-template">
+                            <div class="question-starter">我觀察到...</div>
+                            <div class="question-example">當海溫從27°C升高到29°C時，颱風強度明顯增強</div>
+                        </div>
+                        <div class="question-template">
+                            <div class="question-starter">數據顯示...</div>
+                            <div class="question-example">颱風登陸後6小時內，風速降低了40%</div>
+                        </div>
+                        <div class="question-template">
+                            <div class="question-starter">比較發現...</div>
+                            <div class="question-example">通過中央山脈的颱風比沿海北上的颱風減弱更快</div>
+                        </div>
+                    </div>
+                    <div class="kb-input-area">
+                        <textarea class="kb-textarea" id="kbInput" placeholder="輸入你的觀察、問題或想法..."></textarea>
+                        <div class="btn-group" style="margin-top: 1rem;">
+                            <button class="btn btn-primary" onclick="postKB()">
+                                <i class="fas fa-paper-plane"></i> 發佈
+                            </button>
+                            <button class="btn btn-outline" onclick="saveKB()">
+                                <i class="fas fa-save"></i> 儲存草稿
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="kb-section">
+                    <h3 style="margin-bottom: 1rem;">共同建構區</h3>
+                    <div class="kb-posts" id="kbPosts">
+                        <div class="kb-post">
+                            <div class="kb-post-header">
+                                <span class="kb-post-author">學生A</span>
+                                <span class="kb-post-time">5分鐘前</span>
+                            </div>
+                            <div class="kb-post-content">
+                                我觀察到海溫超過28°C時，颱風的增強速度明顯加快。這是否意味著全球暖化會導致更多超級颱風？
+                            </div>
+                            <div class="kb-post-actions">
+                                <button class="kb-action-btn">
+                                    <i class="fas fa-reply"></i> 回應
+                                </button>
+                                <button class="kb-action-btn">
+                                    <i class="fas fa-lightbulb"></i> 改進想法
+                                </button>
+                                <button class="kb-action-btn">
+                                    <i class="fas fa-link"></i> 建立連結
+                                </button>
+                            </div>
+                        </div>
+                        <div class="kb-post">
+                            <div class="kb-post-header">
+                                <span class="kb-post-author">學生B</span>
+                                <span class="kb-post-time">10分鐘前</span>
+                            </div>
+                            <div class="kb-post-content">
+                                根據模擬，垂直風切超過20m/s時，颱風很難維持完整的結構。這解釋了為什麼某些季節颱風較少。
+                            </div>
+                            <div class="kb-post-actions">
+                                <button class="kb-action-btn">
+                                    <i class="fas fa-reply"></i> 回應
+                                </button>
+                                <button class="kb-action-btn">
+                                    <i class="fas fa-lightbulb"></i> 改進想法
+                                </button>
+                                <button class="kb-action-btn">
+                                    <i class="fas fa-link"></i> 建立連結
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Teacher Resources Page -->
+    <div id="teacher-page" class="page-content">
+        <div class="resource-container">
+            <h2 style="color: var(--primary); margin-bottom: 1rem;">教學資源包</h2>
+            <p style="color: var(--gray);">完整的教案、學習單與評量工具</p>
+            
+            <div class="resource-grid">
+                <div class="resource-card">
+                    <div class="resource-icon">
+                        <i class="fas fa-file-alt"></i>
+                    </div>
+                    <div class="resource-title">教案範例</div>
+                    <div class="resource-desc">3小時完整教學流程</div>
+                </div>
+                <div class="resource-card">
+                    <div class="resource-icon">
+                        <i class="fas fa-clipboard-list"></i>
+                    </div>
+                    <div class="resource-title">學習單</div>
+                    <div class="resource-desc">觀察記錄與分析表格</div>
+                </div>
+                <div class="resource-card">
+                    <div class="resource-icon">
+                        <i class="fas fa-tasks"></i>
+                    </div>
+                    <div class="resource-title">評量規準</div>
+                    <div class="resource-desc">Rubrics評分標準</div>
+                </div>
+                <div class="resource-card">
+                    <div class="resource-icon">
+                        <i class="fas fa-video"></i>
+                    </div>
+                    <div class="resource-title">教學影片</div>
+                    <div class="resource-desc">操作示範與概念說明</div>
+                </div>
+                <div class="resource-card">
+                    <div class="resource-icon">
+                        <i class="fas fa-puzzle-piece"></i>
+                    </div>
+                    <div class="resource-title">延伸活動</div>
+                    <div class="resource-desc">跨領域整合方案</div>
+                </div>
+                <div class="resource-card">
+                    <div class="resource-icon">
+                        <i class="fas fa-question-circle"></i>
+                    </div>
+                    <div class="resource-title">FAQ</div>
+                    <div class="resource-desc">常見問題解答</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Research Mode Page -->
+    <div id="research-page" class="page-content">
+        <div class="research-container">
+            <h2 style="color: var(--primary); margin-bottom: 2rem;">研究模式 - 數據分析</h2>
+            
+            <div class="research-stats">
+                <div class="stat-card">
+                    <div class="stat-value">1,234</div>
+                    <div class="stat-label">總操作次數</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">56</div>
+                    <div class="stat-label">參與學生數</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">789</div>
+                    <div class="stat-label">KB發佈數</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">92%</div>
+                    <div class="stat-label">任務完成率</div>
+                </div>
+            </div>
+            
+            <div class="data-table">
+                <div class="table-header">操作日誌</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>時間</th>
+                            <th>學生ID</th>
+                            <th>操作類型</th>
+                            <th>參數設定</th>
+                            <th>結果</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>14:30:25</td>
+                            <td>STU001</td>
+                            <td>調整SST</td>
+                            <td>27.5°C → 29°C</td>
+                            <td>風速增加15%</td>
+                        </tr>
+                        <tr>
+                            <td>14:28:10</td>
+                            <td>STU002</td>
+                            <td>開始模擬</td>
+                            <td>預設參數</td>
+                            <td>執行120秒</td>
+                        </tr>
+                        <tr>
+                            <td>14:25:45</td>
+                            <td>STU003</td>
+                            <td>KB發佈</td>
+                            <td>事實觀察</td>
+                            <td>已儲存</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div style="margin-top: 2rem; text-align: center;">
+                <button class="btn btn-primary">
+                    <i class="fas fa-download"></i> 匯出CSV
+                </button>
+                <button class="btn btn-primary">
+                    <i class="fas fa-file-pdf"></i> 生成報告
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Global variables
+        var map = null;
+        var typhoonMarker = null;
+        var pathLine = null;
+        var isRunning = false;
+        var currentTime = 0;
+        var typhoonPath = [];
+        var kbPosts = [];
+        var operationLogs = [];
+        
+        // Typhoon data
+        var typhoon = {
+            lat: 15.0,
+            lon: 130.0,
+            pressure: 980,
+            windSpeed: 35,
+            radius: 280,
+            vx: -0.15,
+            vy: 0.05
+        };
+        
+        // Initialize
+        window.onload = function() {
+            showPage('simulation');
+            initMap();
+            setupControls();
+            updateTime();
+            updateDisplay();
+            initCharts();
+        };
+        
+        // Page Navigation
+        function showPage(pageName, element) {
+            // Hide all pages
+            document.querySelectorAll('.page-content').forEach(page => {
+                page.classList.remove('active');
+            });
+            
+            // Show selected page
+            var selectedPage = document.getElementById(pageName + '-page');
+            if (selectedPage) {
+                selectedPage.classList.add('active');
+            }
+            
+            // Update nav tabs
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Add active class to clicked tab
+            if (element) {
+                element.classList.add('active');
+            }
+            
+            // Initialize page-specific content
+            if (pageName === 'dataviz') {
+                updateCharts();
+            }
+        }
+        
+        // Initialize Map
+        function initMap() {
+            map = L.map('map').setView([23.5, 121], 6);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap'
+            }).addTo(map);
+            
+            // Taiwan with mountains
+            var taiwan = [[25.3, 121.5], [25.3, 122], [23.5, 121], [22, 120.2], [22, 120.8], [23.5, 121.6], [25.3, 121.5]];
+            L.polygon(taiwan, {color: '#1e3a5f', weight: 2, fillOpacity: 0.1, fillColor: '#8b7355'}).addTo(map);
+            
+            var mountains = [[24.5, 121.3], [24.3, 121.0], [23.5, 120.8], [22.5, 120.7], [22.8, 121.2], [23.8, 121.4], [24.5, 121.3]];
+            L.polygon(mountains, {color: '#654321', weight: 1, fillOpacity: 0.3, fillColor: '#654321'}).addTo(map);
+            
+            // Create typhoon marker
+            var typhoonIconHtml = '<div class="typhoon-marker"><div class="typhoon-eye"></div><div class="typhoon-wind"></div><div class="typhoon-band"></div></div>';
+            var icon = L.divIcon({html: typhoonIconHtml, className: '', iconSize: [40, 40], iconAnchor: [20, 20]});
+            
+            typhoonMarker = L.marker([typhoon.lat, typhoon.lon], {icon: icon}).addTo(map);
+            pathLine = L.polyline([], {color: '#ef4444', weight: 3, opacity: 0.8, dashArray: '10, 5'}).addTo(map);
+        }
+        
+        // Setup Controls
+        function setupControls() {
+            document.getElementById('sstSlider').oninput = function() {
+                document.getElementById('sstValue').textContent = this.value + '°C';
+                updateIntensity(parseFloat(this.value));
+                logOperation('調整SST', {sst: this.value});
+            };
+            
+            document.getElementById('vwsSlider').oninput = function() {
+                document.getElementById('vwsValue').textContent = this.value + ' m/s';
+                logOperation('調整VWS', {vws: this.value});
+            };
+            
+            document.getElementById('rhSlider').oninput = function() {
+                document.getElementById('rhValue').textContent = this.value + '%';
+                logOperation('調整濕度', {rh: this.value});
+            };
+            
+            document.getElementById('speedSlider').oninput = function() {
+                document.getElementById('speedValue').textContent = this.value + ' km/h';
+            };
+            
+            document.getElementById('dirSlider').oninput = function() {
+                document.getElementById('dirValue').textContent = this.value + '°';
+                var dir = parseInt(this.value) * Math.PI / 180;
+                typhoon.vx = -0.2 * Math.cos(dir);
+                typhoon.vy = 0.1 * Math.sin(dir);
+            };
+        }
+        
+        // Simulation Functions
+        function startSim() {
+            if (isRunning) return;
+            isRunning = true;
+            document.getElementById('status').textContent = '模擬執行中';
+            logOperation('開始模擬', {startTime: currentTime});
+            animate();
+        }
+        
+        function pauseSim() {
+            isRunning = false;
+            document.getElementById('status').textContent = '模擬暫停';
+            logOperation('暫停模擬', {pauseTime: currentTime});
+        }
+        
+        function stopSim() {
+            isRunning = false;
+            currentTime = 0;
+            document.getElementById('status').textContent = '模擬停止';
+            document.getElementById('forecast').textContent = 'T+0H';
+            logOperation('停止模擬', {endTime: currentTime});
+        }
+        
+        function resetSim() {
+            isRunning = false;
+            currentTime = 0;
+            typhoon.lat = 15.0;
+            typhoon.lon = 130.0;
+            typhoonMarker.setLatLng([typhoon.lat, typhoon.lon]);
+            pathLine.setLatLngs([]);
+            typhoonPath = [];
+            document.getElementById('status').textContent = '系統待命';
+            document.getElementById('forecast').textContent = 'T+0H';
+            updateDisplay();
+            logOperation('重置模擬', {});
+        }
+        
+        function animate() {
+            if (!isRunning) return;
+            
+            currentTime++;
+            
+            // Update position
+            typhoon.lat += typhoon.vy + (Math.random() - 0.5) * 0.05;
+            typhoon.lon += typhoon.vx + (Math.random() - 0.5) * 0.05;
+            
+            // Check land interaction
+            var overLand = checkIfOverLand(typhoon.lat, typhoon.lon);
+            
+            if (overLand.isOverLand) {
+                var weakenRate = overLand.isMountain ? 0.90 : 0.93;
+                typhoon.windSpeed = Math.max(10, typhoon.windSpeed * weakenRate);
+                typhoon.pressure = Math.min(1013, typhoon.pressure + 2);
+                typhoon.radius = Math.max(50, typhoon.radius * 0.95);
+                
+                typhoon.vx *= 0.95;
+                typhoon.vy *= 0.95;
+                
+                document.getElementById('status').textContent = '登陸減弱中';
+                
+                if (typhoon.windSpeed < 10) {
+                    isRunning = false;
+                    document.getElementById('status').textContent = '系統已消散';
+                    alert('颱風已在陸地上消散，模擬結束。');
+                    logOperation('颱風消散', {finalPosition: typhoon.lat + ',' + typhoon.lon});
+                    return;
+                }
+            } else {
+                document.getElementById('status').textContent = '海上移動中';
+                var sst = parseFloat(document.getElementById('sstSlider').value);
+                if (sst > 27 && typhoon.windSpeed < 50) {
+                    typhoon.windSpeed = Math.min(50, typhoon.windSpeed * 1.01);
+                    typhoon.pressure = Math.max(950, typhoon.pressure - 0.5);
+                }
+            }
+            
+            // Boundary check
+            if (typhoon.lat < 5 || typhoon.lat > 35 || typhoon.lon < 110 || typhoon.lon > 140) {
+                isRunning = false;
+                document.getElementById('status').textContent = '移出監測範圍';
+                alert('颱風已移出監測範圍。');
+                return;
+            }
+            
+            // Update display
+            typhoonMarker.setLatLng([typhoon.lat, typhoon.lon]);
+            typhoonPath.push([typhoon.lat, typhoon.lon]);
+            pathLine.setLatLngs(typhoonPath);
+            
+            var bounds = map.getBounds();
+            if (!bounds.contains([typhoon.lat, typhoon.lon])) {
+                map.panTo([typhoon.lat, typhoon.lon]);
+            }
+            
+            updateDisplay();
+            document.getElementById('forecast').textContent = 'T+' + currentTime + 'H';
+            
+            setTimeout(animate, 100);
+        }
+        
+        function checkIfOverLand(lat, lon) {
+            var overLand = {isOverLand: false, isMountain: false, location: ''};
+            
+            // Taiwan
+            if (lat >= 21.8 && lat <= 25.5 && lon >= 120 && lon <= 122) {
+                overLand.isOverLand = true;
+                overLand.location = '台灣';
+                if (lat >= 22.5 && lat <= 24.5 && lon >= 120.5 && lon <= 121.5) {
+                    overLand.isMountain = true;
+                }
+            }
+            // Philippines
+            else if (lat >= 14 && lat <= 19 && lon >= 120 && lon <= 123) {
+                overLand.isOverLand = true;
+                overLand.location = '菲律賓';
+            }
+            // China
+            else if (lat >= 20 && lat <= 30 && lon >= 110 && lon <= 120) {
+                overLand.isOverLand = true;
+                overLand.location = '中國大陸';
+            }
+            
+            return overLand;
+        }
+        
+        function updateIntensity(sst) {
+            var factor = Math.max(0, (sst - 26.5) / 5.5);
+            typhoon.windSpeed = Math.round(25 + factor * 45);
+            typhoon.pressure = Math.round(1005 - factor * 55);
+            typhoon.radius = Math.round(200 + factor * 200);
+            updateDisplay();
+        }
+        
+        function updateDisplay() {
+            document.getElementById('pressure').textContent = typhoon.pressure;
+            document.getElementById('windSpeed').textContent = typhoon.windSpeed;
+            document.getElementById('radius').textContent = typhoon.radius;
+            document.getElementById('position').textContent = typhoon.lat.toFixed(1) + '°N, ' + typhoon.lon.toFixed(1) + '°E';
+            
+            var landStatus = checkIfOverLand(typhoon.lat, typhoon.lon);
+            if (landStatus.isOverLand) {
+                document.getElementById('landfall').textContent = landStatus.location;
+                document.getElementById('landfall').style.color = '#ef4444';
+            } else {
+                document.getElementById('landfall').textContent = '海上';
+                document.getElementById('landfall').style.color = '#4a90e2';
+            }
+            
+            // Update category
+            var category = '熱帶低壓';
+            var pill = document.getElementById('category').parentElement;
+            
+            if (typhoon.windSpeed < 10) {
+                category = '已消散';
+            } else if (typhoon.windSpeed >= 17 && typhoon.windSpeed < 33) {
+                category = '輕度颱風';
+                pill.className = 'status-pill status-warning';
+            } else if (typhoon.windSpeed >= 33 && typhoon.windSpeed < 51) {
+                category = '中度颱風';
+                pill.className = 'status-pill status-danger';
+            } else if (typhoon.windSpeed >= 51) {
+                category = '強烈颱風';
+                pill.className = 'status-pill status-danger';
+            }
+            
+            document.getElementById('category').textContent = category;
+        }
+        
+        function setClimate(scenario, element) {
+            var buttons = document.querySelectorAll('.btn-outline');
+            buttons.forEach(btn => btn.classList.remove('active'));
+            
+            // Add active class to clicked button
+            if (element) {
+                element.classList.add('active');
+            }
+            
+            var sstIncrease = scenario === '2050' ? 1.5 : scenario === '2100' ? 3 : 0;
+            var newSST = Math.min(32, 27.5 + sstIncrease);
+            document.getElementById('sstSlider').value = newSST;
+            document.getElementById('sstValue').textContent = newSST + '°C';
+            updateIntensity(newSST);
+            
+            logOperation('切換氣候情境', {scenario: scenario});
+        }
+        
+        // KB Studio Functions
+        function loadKBTemplates(type, element) {
+            var templates = {
+                fact: [
+                    {starter: "我觀察到...", example: "當海溫從27°C升高到29°C時，颱風強度明顯增強"},
+                    {starter: "數據顯示...", example: "颱風登陸後6小時內，風速降低了40%"},
+                    {starter: "比較發現...", example: "通過中央山脈的颱風比沿海北上的颱風減弱更快"}
+                ],
+                explain: [
+                    {starter: "根據熱力學原理...", example: "暖海水提供的潛熱是颱風能量的主要來源"},
+                    {starter: "這個現象可以解釋為...", example: "地形摩擦破壞了颱風的對稱結構"},
+                    {starter: "科學機制顯示...", example: "垂直風切會破壞颱風的垂直結構"}
+                ],
+                extend: [
+                    {starter: "如果氣候持續暖化...", example: "未來可能出現更多超級颱風"},
+                    {starter: "基於模擬預測...", example: "2050年颱風平均強度可能增加20%"},
+                    {starter: "對台灣的影響是...", example: "極端降雨事件可能更加頻繁"}
+                ]
+            };
+            
+            var container = document.getElementById('kb-templates');
+            container.innerHTML = '';
+            
+            templates[type].forEach(function(template) {
+                var div = document.createElement('div');
+                div.className = 'question-template';
+                div.innerHTML = '<div class="question-starter">' + template.starter + '</div>' +
+                               '<div class="question-example">' + template.example + '</div>';
+                div.onclick = function() {
+                    document.getElementById('kbInput').value = template.starter + ' ';
+                    document.getElementById('kbInput').focus();
+                };
+                container.appendChild(div);
+            });
+            
+            // Update tab buttons
+            document.querySelectorAll('.kb-tab-btn').forEach(function(btn) {
+                btn.classList.remove('active');
+            });
+            
+            // Add active class to clicked button
+            if (element) {
+                element.classList.add('active');
+            }
+        }
+        
+        function postKB() {
+            var content = document.getElementById('kbInput').value;
+            if (!content.trim()) {
+                alert('請輸入內容後再發佈');
+                return;
+            }
+            
+            var post = {
+                author: '學生' + Math.floor(Math.random() * 100),
+                time: new Date(),
+                content: content
+            };
+            
+            kbPosts.push(post);
+            
+            // Add to display
+            var postsContainer = document.getElementById('kbPosts');
+            var postDiv = document.createElement('div');
+            postDiv.className = 'kb-post';
+            postDiv.innerHTML = 
+                '<div class="kb-post-header">' +
+                    '<span class="kb-post-author">' + post.author + '</span>' +
+                    '<span class="kb-post-time">剛剛</span>' +
+                '</div>' +
+                '<div class="kb-post-content">' + post.content + '</div>' +
+                '<div class="kb-post-actions">' +
+                    '<button class="kb-action-btn"><i class="fas fa-reply"></i> 回應</button>' +
+                    '<button class="kb-action-btn"><i class="fas fa-lightbulb"></i> 改進想法</button>' +
+                    '<button class="kb-action-btn"><i class="fas fa-link"></i> 建立連結</button>' +
+                '</div>';
+            
+            postsContainer.insertBefore(postDiv, postsContainer.firstChild);
+            document.getElementById('kbInput').value = '';
+            
+            logOperation('KB發佈', {content: content.substring(0, 50)});
+            alert('你的想法已成功發佈！');
+        }
+        
+        function saveKB() {
+            var content = document.getElementById('kbInput').value;
+            if (content.trim()) {
+                localStorage.setItem('kb_draft', content);
+                alert('草稿已儲存');
+            }
+        }
+        
+        // Data Visualization
+        function initCharts() {
+            // Intensity Chart
+            var ctx = document.getElementById('intensityChart');
+            if (ctx) {
+                new Chart(ctx.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: ['0H', '6H', '12H', '18H', '24H', '30H', '36H'],
+                        datasets: [{
+                            label: '中心氣壓 (hPa)',
+                            data: [1000, 990, 975, 960, 955, 965, 980],
+                            borderColor: '#4a90e2',
+                            tension: 0.4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false
+                    }
+                });
+            }
+            
+            // Rainfall Chart
+            var ctx2 = document.getElementById('rainfallChart');
+            if (ctx2) {
+                new Chart(ctx2.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['宜蘭', '花蓮', '台東', '屏東', '高雄', '台南'],
+                        datasets: [{
+                            label: '累積雨量 (mm)',
+                            data: [450, 380, 520, 350, 280, 220],
+                            backgroundColor: '#4a90e2'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false
+                    }
+                });
+            }
+            
+            // Season Chart
+            var ctx3 = document.getElementById('seasonChart');
+            if (ctx3) {
+                new Chart(ctx3.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['夏季', '秋季', '春季', '冬季'],
+                        datasets: [{
+                            data: [45, 35, 15, 5],
+                            backgroundColor: ['#ef4444', '#f59e0b', '#10b981', '#4a90e2']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false
+                    }
+                });
+            }
+        }
+        
+        function updateCharts() {
+            // Update charts with new data when page is shown
+            // This would connect to actual simulation data in production
+        }
+        
+        // Logging for Research Mode
+        function logOperation(operation, params) {
+            var log = {
+                time: new Date().toLocaleTimeString('zh-TW'),
+                studentId: 'STU' + Math.floor(Math.random() * 100),
+                operation: operation,
+                params: params,
+                result: typhoon.windSpeed + 'm/s, ' + typhoon.pressure + 'hPa'
+            };
+            
+            operationLogs.push(log);
+            
+            // Keep only last 100 logs
+            if (operationLogs.length > 100) {
+                operationLogs.shift();
+            }
+        }
+        
+        // Update Time Display
+        function updateTime() {
+            var now = new Date();
+            var options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+            document.getElementById('currentDate').textContent = now.toLocaleDateString('zh-TW', options);
+            document.getElementById('currentTime').textContent = now.toLocaleTimeString('zh-TW');
+            setTimeout(updateTime, 1000);
+        }
+        
+        // Export Functions
+        function exportCSV() {
+            var csv = 'Time,Student ID,Operation,Parameters,Result\n';
+            operationLogs.forEach(function(log) {
+                csv += log.time + ',' + log.studentId + ',' + log.operation + ',' + 
+                       JSON.stringify(log.params) + ',' + log.result + '\n';
+            });
+            
+            var blob = new Blob([csv], { type: 'text/csv' });
+            var url = window.URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = 'typhoon_simulation_log.csv';
+            a.click();
+        }
+        
+        function generateReport() {
+            var report = '颱風模擬教學平台 - 學習報告\n\n';
+            report += '生成時間：' + new Date().toLocaleString('zh-TW') + '\n\n';
+            report += '=== 模擬統計 ===\n';
+            report += '總操作次數：' + operationLogs.length + '\n';
+            report += 'KB發佈數：' + kbPosts.length + '\n';
+            report += '最高風速：' + Math.max(...operationLogs.map(l => parseInt(l.result))) + ' m/s\n\n';
+            report += '=== 學習歷程 ===\n';
+            
+            kbPosts.forEach(function(post, index) {
+                report += (index + 1) + '. ' + post.content + '\n';
+            });
+            
+            alert('報告已生成！\n\n' + report);
+        }
+    </script>
